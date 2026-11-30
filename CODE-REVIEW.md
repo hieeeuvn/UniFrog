@@ -164,3 +164,59 @@ Một `docs/known-issues.md` ngắn sẽ dễ tra hơn.
 | 4 | Test cho parse pak/overlay + queue | Khoá hành vi phần mới | Vừa |
 | 5 | Tách `unifrog_media.c` / `unifrog_platform_storage.c` | Giảm rủi ro khi sửa | Lớn |
 | 6 | Compile-gate `run_storage_*` | Giảm size + bề mặt | Nhỏ |
+
+## Follow-up ideas (brainstorm)
+
+Chưa làm, chỉ là danh sách để chọn. Effort: S = vài chục dòng, M = một buổi,
+L = phải tách file/đổi kiến trúc.
+
+**Build & tooling**
+
+1. Pin action CI theo SHA + bật Dependabot cho `github-actions` (F4). — S
+2. Đưa `frog2k-javascript` thành submodule như SDK để bỏ hẳn nhánh clone tay
+   trong `deps-js2300`. — M
+3. Pre-commit hook chạy `make quick-check-lite` (đã có target, chỉ cần cài). — S
+4. `make dep-status` in luôn lệnh cài còn thiếu thay vì chỉ báo thiếu. — S
+5. `make doctor` phân biệt "thiếu dependency bắt buộc" và "thiếu tuỳ chọn",
+   để CI/local cùng một semantics. — S
+
+**Hiệu năng**
+
+6. Overlay: chỉ blit lại viền khi presenter đổi buffer hoặc kích thước khung
+   hình, thay vì copy mỗi frame (F9). — M
+7. Nén viền lúc load (RLE theo dải) thay vì giữ cả mảng pixel + span: giảm RAM
+   cho 12 viền, đổi lại tốn CPU khi vẽ. — M
+8. Đo chi phí overlay bằng perf marker sẵn có, in ra trong log chẩn đoán để
+   biết viền nào đáng tối ưu. — S
+9. Rà lại các hàm `unifrog_achievements_*` khác xem còn chỗ nào chạm thẻ mỗi
+   frame (summary đã cache). — S
+
+**UX frontend**
+
+10. Tự chọn viền theo hệ máy (core → overlay) với tuỳ chọn "Auto", khỏi phải
+    chọn tay trong Config → Custom → Game Overlay. — M
+11. Hiện thumbnail viền ngay trong menu chọn (dùng chính `frame.png`). — M
+12. Toast achievement thêm tên game/điểm tổng, và hiện "N pending uploads"
+    trong quick menu khi queue > 0. — S
+
+**Độ bền dữ liệu**
+
+13. Kiểm tra `achievements_append_line` có `fflush`/`fsync` trước khi đánh dấu
+    earned; nếu chưa thì thêm để mất điện không làm mất unlock đã báo. — S
+14. Cảnh báo sớm khi thẻ gần đầy trước khi ghi save/queue (hiện chỉ báo khi ghi
+    lỗi). — M
+15. Nút "xoá queue đã upload" trong quick menu cho người không dùng điện thoại
+    để sync. — S
+
+**An toàn & test**
+
+16. Giới hạn kích thước `overlay.ini`/`frame.png` để thẻ lỗi không treo UI. — S
+17. Test parse `overlay.ini` + ghép dải viền, và test `quick-check-lite` trên
+    runner không có SSH key (F7). — M
+18. Fuzz nhẹ decoder PNG với corpus ảnh hỏng (bit-flip từ ảnh hợp lệ). — M
+
+**Tài liệu**
+
+19. `docs/known-issues.md` gom các giới hạn đang nằm rải rác (F10). — S
+20. `docs/app-paks.md`: schema đầy đủ của `overlay.ini` (`image`, `position`,
+    `line1..4`, các token) + một pak ví dụ tối thiểu. — S
