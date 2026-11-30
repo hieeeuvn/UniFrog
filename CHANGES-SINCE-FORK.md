@@ -139,6 +139,9 @@ và overlay pak vẽ đè lên game.
   lên frame game sau mỗi frame, chỉ chép và flush các dải pixel thật sự vẽ; toast
   achievement và cảnh báo pin yếu vẽ sau nên luôn nằm trên viền. Bật bằng
   **Config → Custom → Game Overlay**, lưu thành `overlay_pak` trong `unifrog.ini`.
+  Kèm sẵn 12 viền cho GBA, GB, GBC, Game Gear, NES, SNES, Genesis, PC Engine,
+  PSX, Atari 2600, Lynx, NGP — sinh bằng `tools/gen-overlays.py` theo đúng
+  letterbox của presenter, không dùng asset của bên thứ ba.
 - Tài liệu: `docs/app-paks.md`.
 
 ## Tài liệu và kiểm chứng
