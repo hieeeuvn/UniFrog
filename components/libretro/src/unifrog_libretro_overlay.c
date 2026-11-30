@@ -49,7 +49,13 @@
 #define OVERLAY_LINE_MAX 48u
 #define OVERLAY_ID_MAX 32u
 #define OVERLAY_PATH_MAX 256u
-#define OVERLAY_REFRESH_MS 500u
+#define OVERLAY_REFRESH_MS 2000u
+/*
+ * Achievement tokens rebuild through unifrog_achievements_summary(), which
+ * re-reads the unlock queue from the card on every call. Ask for that far less
+ * often than the clock and the battery.
+ */
+#define OVERLAY_SUMMARY_MS 5000u
 #define OVERLAY_MARGIN 6
 #define OVERLAY_PAD 5
 /* Below this alpha a bezel pixel is a hole; blending per frame is too slow. */
@@ -88,6 +94,7 @@ static struct {
    int active;
    enum overlay_position position;
    unsigned line_count;
+   int needs_summary;
    struct overlay_line lines[OVERLAY_MAX_LINES];
    char id[OVERLAY_ID_MAX];
    char image_name[OVERLAY_PATH_MAX];
@@ -269,6 +276,7 @@ static int overlay_build_frame(const struct unifrog_surface *surface,
    uint16_t *pixels;
    unsigned span_capacity;
    unsigned span_count = 0;
+   unsigned span_dropped = 0;
    unsigned pixel_count = 0;
    unsigned y;
    unsigned x;
@@ -280,7 +288,8 @@ static int overlay_build_frame(const struct unifrog_surface *surface,
    if (!surface || !image || !image->pixels || image->width == 0 ||
        image->height == 0 || surface->width == 0 || surface->height == 0)
       return -1;
-   span_capacity = surface->height * 4u + 16u;
+   /* Eight runs per row covers striped and inset bezels; overflow is logged. */
+   span_capacity = surface->height * 8u + 64u;
    spans = calloc(span_capacity, sizeof(*spans));
    if (!spans)
       return -1;
@@ -316,6 +325,8 @@ static int overlay_build_frame(const struct unifrog_surface *surface,
             spans[span_count].x = (uint16_t)start;
             spans[span_count].length = (uint16_t)(x - start + 1u);
             span_count++;
+         } else {
+            span_dropped++;
          }
          if ((int)start < box_x)
             box_x = (int)start;
@@ -355,6 +366,9 @@ static int overlay_build_frame(const struct unifrog_surface *surface,
          }
       }
    }
+   if (span_dropped)
+      unifrog_log("libretro overlay image too detailed: dropped_spans=%u\n",
+         span_dropped);
    overlay.frame_spans = spans;
    overlay.frame_pixels = pixels;
    overlay.frame_span_count = span_count;
@@ -394,6 +408,22 @@ static void overlay_load(const struct unifrog_surface *surface)
       unifrog_log("libretro overlay pak skipped name=%s reason=no_manifest\n",
          id);
       return;
+   }
+
+   overlay.needs_summary = 0;
+   {
+      unsigned line;
+      unsigned token;
+
+      for (line = 0; line < overlay.line_count; line++) {
+         for (token = 0; token < overlay.lines[line].token_count; token++) {
+            enum overlay_token value = overlay.lines[line].tokens[token];
+
+            if (value == OVERLAY_TOKEN_ACHIEVEMENTS ||
+                value == OVERLAY_TOKEN_POINTS || value == OVERLAY_TOKEN_GAME)
+               overlay.needs_summary = 1;
+         }
+      }
    }
 
    if (overlay.image_name[0]) {
@@ -504,7 +534,10 @@ static void overlay_build(const struct unifrog_battery_status *battery)
 
    if (overlay.line_count == 0u)
       return;
-   unifrog_achievements_summary(&summary);
+   if (overlay.needs_summary)
+      unifrog_achievements_summary(&summary);
+   else
+      memset(&summary, 0, sizeof(summary));
    for (line = 0; line < overlay.line_count; line++) {
       overlay.text[line][0] = '\0';
       for (token = 0; token < overlay.lines[line].token_count; token++) {
@@ -624,7 +657,8 @@ int unifrog_libretro_overlay_draw(struct unifrog_surface *surface,
    if (overlay.line_count > 0u) {
       now = unifrog_perf_time_ms();
       if (overlay.built_ms == 0u ||
-          (uint32_t)(now - overlay.built_ms) >= OVERLAY_REFRESH_MS) {
+          (uint32_t)(now - overlay.built_ms) >=
+          (overlay.needs_summary ? OVERLAY_SUMMARY_MS : OVERLAY_REFRESH_MS)) {
          overlay_build(battery);
          overlay.built_ms = now ? now : 1u;
       }
