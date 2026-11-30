@@ -98,6 +98,12 @@ struct achievements_state {
     */
    struct achievements_pending_unlock pending[ACHIEVEMENTS_PENDING_MAX];
    unsigned pending_count;
+   /*
+    * Lines already on the card, waiting for the phone side to upload them.
+    * Counted once per game start and bumped on each successful append, so the
+    * summary never has to read the queue file while a core runs.
+    */
+   unsigned queue_lines;
    uint32_t queue_retry_ms;
 
    char toast[ACHIEVEMENTS_TOAST_MAX];
@@ -465,6 +471,22 @@ static void achievements_mark_earned(unsigned id)
    fclose(file);
 }
 
+/* Count the durable unlock queue once instead of on every summary query. */
+static unsigned achievements_count_queue(void)
+{
+   FILE *file;
+   char line[ACHIEVEMENTS_QUEUE_LINE_MAX];
+   unsigned lines = 0;
+
+   file = fopen(UNIFROG_ACHIEVEMENTS_UNLOCK_PATH, "rb");
+   if (!file)
+      return 0;
+   while (fgets(line, sizeof(line), file))
+      lines++;
+   fclose(file);
+   return lines;
+}
+
 /* Seed the earned list from unlocks queued by firmware that predates it. */
 static void achievements_import_queue(void)
 {
@@ -651,6 +673,7 @@ static void achievements_flush_pending(void)
       }
       achievements_mark_earned(entry->id);
       achievements.unlock_count++;
+      achievements.queue_lines++;
       UF_LOG_INFO("achievements", "event=unlock id=%u points=%u",
          entry->id, entry->points);
       achievements.pending_count--;
@@ -924,6 +947,7 @@ int unifrog_achievements_begin(const char *core_id, const char *content_path)
       rc_libretro_init_verbose_message_callback(achievements_verbose);
    }
    achievements_clear_game();
+   achievements.queue_lines = achievements_count_queue();
    achievements_copy(achievements.core_id, sizeof(achievements.core_id),
       core_id);
    achievements_copy(achievements.content_path,
@@ -1089,8 +1113,6 @@ int unifrog_achievements_draw_overlay(struct unifrog_surface *surface)
 void unifrog_achievements_summary(struct unifrog_achievements_summary *summary)
 {
    unsigned i;
-   unsigned pending = 0;
-   FILE *file;
 
    if (!summary)
       return;
@@ -1132,16 +1154,7 @@ void unifrog_achievements_summary(struct unifrog_achievements_summary *summary)
          }
       }
    }
-   file = fopen(UNIFROG_ACHIEVEMENTS_UNLOCK_PATH, "rb");
-   if (file) {
-      int ch;
-      while ((ch = fgetc(file)) != EOF) {
-         if (ch == '\n')
-            pending++;
-      }
-      fclose(file);
-   }
-   summary->pending_uploads = pending;
+   summary->pending_uploads = achievements.queue_lines;
 }
 
 unsigned unifrog_achievements_count(void)
