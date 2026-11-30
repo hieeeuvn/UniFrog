@@ -68,9 +68,14 @@ Frontend or UI:
 
 ```sh
 make host-frontend-check
+make quick-check-lite
 make linux-runner-check
 make dev-check QUICK_CORE=quicknes
 ```
+
+`quick-check-lite` covers the same frontend and structure checks as
+`quick-check` but skips `doctor`, the core smoke run, and the JS2300 runtime, so
+it needs no fetched dependency and is the check to use before `make setup`.
 
 Libretro behavior:
 

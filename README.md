@@ -34,9 +34,14 @@ Use `make help`, `make help-options`, and `make print-config` when in doubt.
 ```sh
 make dev-check QUICK_CORE=quicknes
 make quick-check
+make quick-check-lite
 make frontend-structure-check
 make architecture-check
 ```
+
+`make quick-check-lite` runs the hygiene, layout, and host frontend checks that
+need no fetched dependency, so it works before `make setup` or on a machine
+that cannot reach the dependency hosts.
 
 `dev-check` and `quick-check` intentionally build one quick core instead of the
 full core set. Run `make clean && make verify` after changing Makefiles, linker

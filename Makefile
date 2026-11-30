@@ -809,7 +809,7 @@ $(BUILD_IDENTITY_OBJECTS): $(BUILD_IDENTITY_STAMP)
 .DELETE_ON_ERROR:
 .PHONY: all help help-options setup setup-min setup-cores doctor smoke-doctor deps deps-status \
 	dep-status dep-edit dep-update dep-finalize dep-refresh dep-log dep-diff dep-patches-check \
-	upgrade-pins upgrade-deps repo-check dev-check quick-check check verify clean distclean rebuild list-cores \
+	upgrade-pins upgrade-deps repo-check dev-check quick-check quick-check-lite check verify clean distclean rebuild list-cores \
 	core core-archive core-out ffmpeg config-check host-check host-visual-check host-frontend-check \
 	host-frontend-run linux-runner linux-run linux-runner-check \
 	core-registry-check frontend-model-check frontend-structure-check core-manifest-check \
@@ -1104,6 +1104,16 @@ smoke-doctor:
 repo-check:
 	$(LOG_ECHO) "  CHECK   repository hygiene"
 	$(Q)MAKE_CMD="$(MAKE)" sh tools/repo-check.sh
+
+# Hygiene and host-side checks that need no fetched dependency, so it works on
+# a machine that cannot reach the JS2300 checkout over SSH.
+quick-check-lite:
+	$(Q)$(MAKE) --no-print-directory repo-check
+	$(Q)$(MAKE) --no-print-directory config-check
+	$(Q)$(MAKE) --no-print-directory frontend-structure-check
+	$(Q)$(MAKE) --no-print-directory architecture-check
+	$(Q)$(MAKE) --no-print-directory host-frontend-check
+	@echo "OK"
 
 quick-check:
 	$(Q)$(MAKE) --no-print-directory repo-check

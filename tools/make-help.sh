@@ -16,6 +16,7 @@ $app common workflow:
   make doctor        Check toolchain, SDK, and fetched inputs
   make dev-check     Fast validation, firmware link, and one ${QUICK_CORE:-quicknes} core
   make quick-check   Fast hygiene, Linux tests, firmware link, and one quick core
+  make quick-check-lite  Hygiene and host frontend checks, no fetched dependencies
   make agent-quick-check  Run quick-check quietly and log to build/logs
   make               Build $asd, $out/unifrog.bin, and SD files
   make verify        Build and verify firmware, fastboot, JS, and layout
